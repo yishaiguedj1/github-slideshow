@@ -33,7 +33,7 @@ SCAN_NOUNS = {"סריקה", "סריקת", "סריקות", "לסרוק"}
 CHECK_VERBS = {"בדק", "בדקה", "בדקו", "בודק", "בודקת"}
 CHECK_NOUNS = {"בדיקה", "ובדיקה", "בדיקת"}
 ESCORT_WORDS = {"ליווי", "ליוי", "לווי", "לליווי", "בליווי", "וליווי", "הליווי", "מליווי",
-                "ליוו", "ליווו", "ליויי"}
+                "ליוו", "ליווו", "ליויי", "מלווה", "מלוה", "מלווים", "מלוות"}
 START_WORDS = {"תחילת", "תחיל", "תחיחת", "תחיח", "התחלת", "התחלתי", "התחיל", "התחילה"}
 END_WORDS = {"סיום", "וסיום", "סוף", "וסוף", "סיים", "סיימה", "סיימתי", "מסיים", "הסתיים",
              "הסתיימה"}
@@ -144,6 +144,8 @@ def preclean(line: str) -> str:
     s = re.sub(r"(\d{1,2}):\s+(\d{2})(?!\d)", r"\1:\2", s)              # "13: 28"
     s = re.sub(r"(?<![\d:])(\d{1,2}):(\d{2})-(\d{1,2})-(\d{2})(?![\d:])", r"\1:\2-\3:\4", s)
     s = re.sub(r"(?<![\d:])([01]\d|2[0-3])([0-5]\d)(?![\d:])", r"\1:\2", s)  # "1151" -> 11:51
+    s = re.sub(r"^\s*([1-9])([0-5]\d)(?=\s)", r"\1:\2", s)            # "850 C2 ..." -> 8:50
+    s = re.sub(r"(?<=\s)([1-9])([0-5]\d)\s*$", r"\1:\2", s)            # "... מחסן 851"
     return re.sub(r"\s+", " ", s).strip()
 
 
@@ -194,7 +196,8 @@ class Extractor:
         self._signature: str | None = None
         self._anchor = None
         self._anchor_day = None
-        self._on = None              # date of the message: officers who left are not matched
+        self._on = None
+        self._zoneless: dict = {}    # sender -> (last report with no zone, its time)              # date of the message: officers who left are not matched
 
     # ------------------------------------------------------------ public API
     def extract(self, msg: Message) -> list[Event]:
@@ -206,9 +209,22 @@ class Extractor:
         self._anchor_day = None      # ... and the day it was given to
         self._on = msg.ts.date()
         sender_officer = self.ref.sender_officer(msg.sender)
+        zone_only = re.fullmatch(r"ב?\s*([cCvVсС])\s?([12])", msg.text.strip())
+        if zone_only:                                  # "1034 בדיקה לרון" + a minute later "בc1"
+            last = self._zoneless.get(msg.sender)
+            if last and last[0].zone is None and 0 <= (msg.ts - last[1]).total_seconds() <= 180:
+                last[0].zone = "C" + zone_only.group(2)
+                last[0].info.append("האזור נשלח בהודעה נפרדת מיד אחרי הדיווח")
+                return [Event("ignore", msg, msg.text.strip(), day=msg.ts.date())]
+        carry = ""
         for raw in msg.text.split("\n"):
             line = raw.strip()
             if not line:
+                continue
+            if carry:
+                line, carry = carry + " " + line, ""
+            if re.fullmatch(r"[\d:\s\-–]+", line) and re.search(r"\d", line):
+                carry = line                           # "14-15" / "תחילת ליווי רון c2"
                 continue
             hh = hour_header(line)
             if hh is not None:
@@ -234,6 +250,11 @@ class Extractor:
                 if self._continue_list(msg, line, events, line_hour):
                     continue
             events.extend(evs)
+        if carry:
+            events.extend(self.extract_line(msg, carry, hour_ctx, sender_officer))
+        for e in events:
+            if e.kind in ("check", "scan") and e.zone is None:
+                self._zoneless[msg.sender] = (e, msg.ts)
         return events
 
     @staticmethod
@@ -595,6 +616,15 @@ class Extractor:
         i = 0
         multi = self.ref.multiword_aliases()
         while i < len(words):
+            if len(words[i]) == 1 and i + 1 < len(words) and re.fullmatch(r"[\u0590-\u05FF]", words[i]):
+                glued = words[i] + words[i + 1]                 # "נ ועה" -> "נועה"
+                m = self.ref.lookup(glued, fuzzy=False, on=self._on)
+                name, kind = (m.name, m.kind) if m and m.via == "exact" else \
+                    (self.ref.officer_fuzzy(glued, on=self._on), "officer")
+                if name and self.ref.lookup(words[i + 1], fuzzy=False, on=self._on) is None:
+                    out.append((glued, kind, name))
+                    i += 2
+                    continue
             joined = None
             for a in multi:
                 n = a.count(" ") + 1

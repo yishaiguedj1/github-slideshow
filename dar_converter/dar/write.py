@@ -86,11 +86,39 @@ def retarget_month(wb, year: int, month: int) -> None:
                     ws.cell(d + 1, col).value = None
 
 
+OUR_ACTION_LIST = '"Assumed Post,Patrol: Interior,Material Search,Escort: Foot"'
+
+
+def copy_friendly(wb) -> None:
+    """The rows are copied from this file into the official Google Sheet. Pasted cells take
+    their validation rules along, and a dropdown that points at a range of this file
+    (Legend!A2:A51) is invalid in the other file - every Action cell got a red triangle.
+    So the Action dropdown is a self-contained list, the alarm-cause dropdown (L) is dropped,
+    and H:J (durations) are left empty: pasted values there would block the official sheet's
+    own duration formula. The official sheet computes the durations itself."""
+    for ws in wb.worksheets:
+        if not DAY_SHEET.match(ws.title):
+            continue
+        for coord in ("H9", "I9", "J9"):
+            ws[coord].value = None
+        keep = []
+        for dv in ws.data_validations.dataValidation:
+            f = str(dv.formula1 or "")
+            if "Legend!$A$55" in f:
+                continue                                  # alarm root cause: camera company only
+            if "Legend!$A$2" in f:
+                dv.formula1 = OUR_ACTION_LIST
+            keep.append(dv)
+        ws.data_validations.dataValidation = keep
+
+
 def load_template(path: str | Path, s: Settings, blank: bool = True):
     wb = load_workbook(path)
     if blank:
         blank_template(wb, int(s.get("template.first_data_row", 10)),
                        int(s.get("template.last_data_row", 2200)))
+    if s.get("template.copy_friendly", True):
+        copy_friendly(wb)
     return wb
 
 

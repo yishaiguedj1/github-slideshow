@@ -67,6 +67,7 @@ class Builder:
         self._dedupe(evs, res)
         self._resolve_namesakes(evs)
         self._resolve_scan_starts(evs, res)
+        self._check_of_solo_scan(evs)
         if int(self.s.get("rules.merge_scan_and_check_gap", 0)) > 0:
             self._merge_scan_and_check(evs)
         self._zone_from_pair(evs)
@@ -216,6 +217,22 @@ class Builder:
                              confidence=min(st.confidence, MEDIUM),
                              notes=st.notes + [f"דווחה רק תחילת סריקה - משך ממוצע {minutes} דק'"]))
         evs.sort(key=_tkey)
+
+    # ---------------------------------------------------------------- check of a solo scan
+    def _check_of_solo_scan(self, evs: list[Event]) -> None:
+        """"28-31 נועה סרקה c2" + "33 גיל בדק c2": a check with no name right after a scan
+        that nobody checked, in the same zone, is the check of that scanner."""
+        for c in [e for e in evs if e.kind == "check" and not e.used and not e.subjects
+                  and e.zone in ZONES and e.end is not None]:
+            scans = [s for s in evs if s.kind == "scan" and not s.used and not s.partner
+                     and s.zone == c.zone and s.end is not None and s.actor
+                     and s.actor != c.actor and 0 <= c.end - s.end <= 5]
+            if scans:
+                s = max(scans, key=lambda x: x.end)
+                c.subjects = [s.actor]
+                if c.notes == ["לא צוין את מי בדקו"]:
+                    c.notes, c.confidence = [], HIGH
+                c.info.append(f"הנבדק ({s.actor}) נלקח מהסריקה שלפני הבדיקה")
 
     # ---------------------------------------------------------------- solo scan + check
     def _merge_scan_and_check(self, evs: list[Event]) -> None:

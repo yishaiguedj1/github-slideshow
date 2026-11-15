@@ -64,9 +64,10 @@ def test_write_keeps_template_and_fills_rows(tmp_path, ref, settings):
     write_review(tmp_path / "review.xlsx", [res], where, s, [], [])
 
     ws = openpyxl.load_workbook(out)["0805"]
-    assert isinstance(ws["H9"].value, ArrayFormula) and ws["H9"].value.ref == "H9:H40"
-    assert ws["H10"].value is None                         # stale cached value removed
-    assert ws.data_validations.dataValidation               # dropdown kept
+    assert ws["H9"].value is None and ws["H10"].value is None   # copy-friendly: H:J left empty
+    dvs = {str(dv.sqref): dv.formula1 for dv in ws.data_validations.dataValidation}
+    assert dvs["A10:A40"] == '"Shift 1,Shift 2,Shift 3"'          # self-contained dropdowns only
+    assert not any("!" in str(f) for f in dvs.values())
     rows = [[c.value for c in r] for r in ws.iter_rows(min_row=10, max_row=20, max_col=11)]
     rows = [r for r in rows if any(r)]
     actions = [r[2] for r in rows]
@@ -102,3 +103,12 @@ def test_retarget_month_renames_tabs_formulas_and_dates(tmp_path):
     assert tot["C4"].value == "=COUNTIFS('0901'!$A$10:$A150,\"Shift 1\")"
     assert template_month(wb) == (2026, 9) and dt["B31"].value == datetime(2026, 9, 30)
     assert dt["B32"].value is None and dt["C32"].value is None
+
+
+
+def test_template_kept_as_is_when_copy_friendly_is_off(tmp_path, ref, settings):
+    tpl = tmp_path / "tpl.xlsx"
+    make_template(tpl)
+    s = settings.with_overrides({"template": {"last_data_row": 40, "copy_friendly": False}})
+    ws = load_template(tpl, s)["0805"]
+    assert isinstance(ws["H9"].value, ArrayFormula) and ws["H10"].value is None

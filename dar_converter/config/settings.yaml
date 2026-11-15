@@ -51,6 +51,7 @@ badges:                        # header cells C4 / C5 on days with activity (nul
 template:
   first_data_row: 10
   last_data_row: 2200
+  copy_friendly: true           # rows are pasted into the official sheet: no cross-file dropdowns, empty H:J
 
 validation:
   max_patrol_minutes: 15

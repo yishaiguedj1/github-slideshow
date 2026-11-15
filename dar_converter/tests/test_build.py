@@ -273,3 +273,10 @@ def test_logistics_team_is_escorted_only_in_c1_c2(ref, settings):
     assert [(r.comment, hm(r.start), hm(r.end)) for r in rows_of(res, ESCORT)] == \
         [("Escort C1 : Yair Lev", "09:09", "09:29")]
     assert any(i.kind == "escort_not_needed" for i in res.issues)
+
+
+def test_check_with_no_name_after_a_solo_scan(ref, settings):
+    res = build(ref, settings, [msg("09:33", NOA, "28-31 נועה סרקה c2"),
+                                msg("09:33", AVI, "33 אבי בדק c2")])
+    (ms,) = rows_of(res, SEARCH)
+    assert ms.comment == "Metal screening C2 : Noa Bar - Declined to sit" and not ms.fix

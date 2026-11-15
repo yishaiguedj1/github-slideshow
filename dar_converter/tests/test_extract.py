@@ -241,3 +241,18 @@ def test_check_on_the_way_to_the_storage(extractor):
 def test_escort_done_by_an_employee_is_not_written(extractor):
     assert one(extractor, msg("11:24", AVI, "23-רון נכנס עם תום לc2")).kind == "ignore"
     assert one(extractor, msg("10:44", AVI, "37 תחילת ליווי תום c2")).kind == "ignore"
+
+
+def test_new_october_forms(extractor):
+    e = one(extractor, msg("08:52", AVI, "850 C2 גיל בדק אבי סרק"))           # H:MM, checker first
+    assert (e.actor, e.partner, e.zone, hm(e.start)) == ("Avi Levi", "Gil Amir", "C2", "08:50")
+    e = one(extractor, msg("11:07", AVI, "00-03 נ ועה סרקה אבי בדק c2"))       # a stray space
+    assert e.actor == "Noa Bar"
+    evs = extractor.extract(msg("14:15", AVI, "14-15\nתחילת ליווי רון c2"))   # time on its own line
+    assert [(x.kind, hm(x.start)) for x in evs] == [("escort_start", "14:14")]
+    c = one(extractor, msg("10:34", AVI, "1034 בדיקה לרון"))
+    assert c.zone is None
+    extractor.extract(msg("10:35", AVI, "בc1"))                               # zone a minute later
+    assert c.zone == "C1"
+    e = one(extractor, msg("12:43", AVI, "C1 אבי מלווה רון 43"))
+    assert (e.kind, e.subjects, e.zone) == ("escort_start", ["Ron Shani"], "C1")
