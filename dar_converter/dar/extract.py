@@ -40,7 +40,7 @@ END_WORDS = {"סיום", "וסיום", "סוף", "וסוף", "סיים", "סיי
 HANDOVER_WORDS = {"חילוף", "וחילוף", "המשך", "והמשך", "ממשיך", "ממשיכה", "החלפת", "והחלפת",
                   "החלפה", "והחלפה", "מחליף", "מחליפה"}
 ENTER_WORDS = {"נכנס", "נכנסה", "נכנסו", "נכנסת"}
-EXIT_WORDS = {"יצא", "יצאה", "יוצא", "יוצאת", "יצאו", "יוצאים"}
+EXIT_WORDS = {"יצא", "יצאה", "יוצא", "יוצאת", "יצאו", "יוצאים", "יצאנו"}
 JOIN_WORDS = {"הצטרף", "הצטרפה", "הצטרפו", "מצטרף", "מצטרפת", "מצטרפים"}
 RETURN_WORDS = {"חזר", "חזרה", "חזרו", "חוזר", "חוזרת", "חוזרים"}      # "23 רון חזר ל-c2"
 MOVE_WORDS = {"עוברים", "עובר", "עוברת", "עברנו", "עברו"}              # "32 עוברים לליווי ב C2"
@@ -52,10 +52,12 @@ BEFORE_ESCORT_END = {"סיון"}             # typo of סיום, only right befo
 STOP_WORDS = {"את", "של", "עם", "נוסף", "נוספת", "גם", "ל", "ו", "ב", "ה", "-", "+", "זה", "אני",
               "לכיוון", "הוצאתי", "מהמערכת", "מהתוכנה", "מהתכנה", "תוכנה", "לתוכנה",
               "הפסקה", "להפסקה", "הפסקת", "צהריים", "לצהריים",
-              "מביא", "להביא", "הביא", "משהו", "אוטו", "האוטו", "רכב", "הרכב", "חלק",
+              "מביא", "להביא", "הביא", "משהו", "אוטו", "האוטו", "רכב", "הרכב",
               "הולך", "הולכת", "שירותים", "לשירותים", "היא", "הוא", "הם", "מחוץ", "בחוץ",
               "זמני", "זמנית", "בינתיים", "בנתיים", "הכנסת", "ארונות", "אזעקה", "אחרי", "לפני",
               "שכיבה", "מתי", "כולל", "דק", "דקות", "כמה", "עכשיו", "שוב", "בהמשך"}
+PARTS_WORDS = {"חלקים", "חלק", "ציוד"}          # "בדיקה לרון הוא הוציא חלקים מהחווה c1"
+TAKEOUT_WORDS = {"הוציא", "הוציאה", "הוציאו", "מוציא", "מוציאה", "מוציאים", "מהחווה", "החווה"}
 ALL_WORDS = {"כולם", "לכולם", "הכל"}                                   # "סיום ליווי לכולם"
 VOCAB: dict[str, tuple[str, str | None]] = {}
 for _words, _kind, _val in (
@@ -67,7 +69,7 @@ for _words, _kind, _val in (
         (EXIT_WORDS, "exit", None), (JOIN_WORDS, "join", None), (RETURN_WORDS, "return", None),
         (MOVE_WORDS, "move", None), (ENTRY_NOUNS, "entry_noun", None),
         (EXIT_NOUNS, "exit_noun", None), (OFFICER_HINTS, "officer_hint", None),
-        (ALL_WORDS, "all", None)):
+        (ALL_WORDS, "all", None), (PARTS_WORDS, "parts", None), (TAKEOUT_WORDS, "stop", None)):
     for _w in _words:
         VOCAB[_w] = (_kind, _val)
 # long words that may carry a one-letter typo ("נכננסה", "לחווי"); short or common-looking
@@ -156,7 +158,8 @@ def location_patterns(ref: Reference) -> list[tuple[re.Pattern, str]]:
         for a in aliases:
             if label not in ("C1", "C2") and any(ch.isdigit() for ch in a):
                 body = r"\s?".join(re.escape(part) for part in a.split())
-                out.append((re.compile(rf"(?i)(?<![\w]){body}(?![\w])"), label))
+                # a Hebrew prefix may be glued to it: "יצאנו מc2"
+                out.append((re.compile(rf"(?i)(?<![A-Za-z0-9]){body}(?![\w])"), label))
     return out
 
 
@@ -432,6 +435,7 @@ class Extractor:
     def _check(self, toks, exprs, zone, msg, hour_ctx, sender_officer, ev) -> list[Event]:
         e = ev("check", zone=zone)
         kinds = [t[1] for t in toks]
+        e.parts = "parts" in kinds                # parts taken out of the hall: Material Search
         noun_first = "check_noun" in kinds and (
             "check_verb" not in kinds or kinds.index("check_noun") < kinds.index("check_verb"))
         if noun_first:                                        # "44 בדיקה לרון c2"

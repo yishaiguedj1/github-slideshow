@@ -1,6 +1,8 @@
 from dar.build import Builder
 from dar.extract import extract_all
-from dar.models import ASSUMED_POST, ESCORT, PATROL, SEARCH
+from dar.models import ASSUMED_POST, ESCORT, NIGHT_OWL, PATROL, SEARCH
+
+CHECK = NIGHT_OWL          # a metal screening of a person (since Nov 2026)
 from tests.conftest import AVI, DANA, DAY, GIL, NOA, hm, msg
 
 
@@ -16,7 +18,7 @@ def rows_of(res, action):
 
 def test_pair_becomes_patrol_and_search_with_contiguous_zones(ref, settings):
     res = build(ref, settings, [msg("07:46", NOA, "39-42 דנה סרקה נועה בדקה c2\n\n43 נועה סרקה מחסן\n\n43-46 דנה סרקה נועה בדקה c1")])
-    patrols, searches = rows_of(res, PATROL), rows_of(res, SEARCH)
+    patrols, searches = rows_of(res, PATROL), rows_of(res, CHECK)
     assert [(hm(r.start), hm(r.end)) for r in patrols] == [("07:39", "07:42"), ("07:42", "07:46")]
     assert all(r.officer == "Dana Cohen" and r.comment == "Routine Patrol" for r in patrols)
     assert [r.comment for r in searches] == ["Metal screening C2 : Dana Cohen - Declined to sit",
@@ -39,7 +41,7 @@ def test_far_apart_zones_are_not_joined(ref, settings):
 def test_scan_and_later_check_stay_separate(ref, settings):
     res = build(ref, settings, [msg("11:53", NOA, "50-53 נועה סרקה c2"),
                                 msg("11:55", DANA, "54-55 בדיקה לנועה C2")])
-    (p,), (s,) = rows_of(res, PATROL), rows_of(res, SEARCH)
+    (p,), (s,) = rows_of(res, PATROL), rows_of(res, CHECK)
     assert (p.officer, hm(p.start), hm(p.end)) == ("Noa Bar", "11:50", "11:53")
     assert (s.officer, hm(s.start), hm(s.end), s.comment) == \
         ("Dana Cohen", "11:54", "11:55", "Metal screening C2 : Noa Bar - Declined to sit")
@@ -48,7 +50,7 @@ def test_scan_and_later_check_stay_separate(ref, settings):
 def test_scan_start_only_gets_average_length(ref, settings):
     res = build(ref, settings, [msg("12:43", NOA, "42 תחילת סריקה נועה c2"),
                                 msg("12:48", AVI, "48-c2-בדיקה לנועה")])
-    (p,), (s,) = rows_of(res, PATROL), rows_of(res, SEARCH)
+    (p,), (s,) = rows_of(res, PATROL), rows_of(res, CHECK)
     assert (hm(p.start), hm(p.end)) == ("12:42", "12:45") and p.flags
     assert (s.officer, hm(s.start), hm(s.end)) == ("Avi Levi", "12:47", "12:48")
 
@@ -56,10 +58,10 @@ def test_scan_start_only_gets_average_length(ref, settings):
 def test_contractor_check_minutes_follow_settings(ref, settings):
     msgs = [msg("11:50", NOA, "50 בדיקה לרון c2"),       # visitor (escorted)
             msg("11:52", NOA, "52 בדיקה לגיל c2")]       # employee / officer
-    s1, s2 = rows_of(build(ref, settings, msgs), SEARCH)              # contractor: 2 minutes
+    s1, s2 = rows_of(build(ref, settings, msgs), CHECK)              # contractor: 2 minutes
     assert (hm(s1.start), hm(s1.end)) == ("11:48", "11:50")
     assert (hm(s2.start), hm(s2.end)) == ("11:51", "11:52")
-    s1, s2 = rows_of(build(ref, settings, msgs, {"times": {"check_minutes_contractor": 1}}), SEARCH)
+    s1, s2 = rows_of(build(ref, settings, msgs, {"times": {"check_minutes_contractor": 1}}), CHECK)
     assert (hm(s1.start), hm(s1.end)) == ("11:49", "11:50")
     assert (hm(s2.start), hm(s2.end)) == ("11:51", "11:52")
 
@@ -67,7 +69,7 @@ def test_contractor_check_minutes_follow_settings(ref, settings):
 def test_zone_inferred_from_the_other_half_of_the_round(ref, settings):
     res = build(ref, settings, [msg("10:20", AVI, "17-20-c1-גיל סרק אבי בדק"),
                                 msg("10:24", AVI, "20-23-גיל סרק אבי בדק")])
-    assert [r.comment for r in rows_of(res, SEARCH)] == \
+    assert [r.comment for r in rows_of(res, CHECK)] == \
         ["Metal screening C1 : Gil Amir - Declined to sit", "Metal screening C2 : Gil Amir - Declined to sit"]
 
 
@@ -89,7 +91,7 @@ def test_handover_location_backfilled_from_exit_check(ref, settings):
     esc = [(r.officer, r.comment, hm(r.start), hm(r.end)) for r in rows_of(res, ESCORT)]
     assert esc == [("Noa Bar", "Escort C1 : Ron Shani", "09:16", "10:46"),
                    ("Avi Levi", "Escort C1 : Ron Shani", "10:46", "12:23")]
-    check_noa = [r for r in rows_of(res, SEARCH) if "Noa Bar" in (r.comment or "")]
+    check_noa = [r for r in rows_of(res, CHECK) if "Noa Bar" in (r.comment or "")]
     assert check_noa and check_noa[0].comment.startswith("Metal screening C1")
 
 
@@ -137,7 +139,7 @@ def test_namesake_employee_vs_officer(ref, settings):
     res = build(ref, settings, [msg("10:10", NOA, "05-08 גיל סרק c2"),
                                 msg("10:10", NOA, "09 בדיקה לגיל c2"),
                                 msg("15:10", GIL, "09 בדיקה לגיל c1")])
-    comments = [r.comment for r in rows_of(res, SEARCH)]
+    comments = [r.comment for r in rows_of(res, CHECK)]
     assert comments == ["Metal screening C2 : Gil Amir - Declined to sit",
                         "Metal screening C1 : Gil Dror - Declined to sit"]
 
@@ -171,16 +173,16 @@ def test_round_with_one_zone_gets_the_other_zone(ref, settings):
     res = build(ref, settings, [msg("13:51", NOA, "48-51 אבי סרק נועה בדקה c2"),     # lone C2
                                 msg("15:21", NOA, "18-21 אבי סרק נועה בדקה c1")])    # lone C1
     got = [(r.action, hm(r.start), hm(r.end), r.comment, r.inferred) for r in res.rows
-           if r.action in (PATROL, SEARCH)]
+           if r.action in (PATROL, CHECK)]
     ms = "Metal screening {} : Avi Levi - Declined to sit"
     assert got == [(PATROL, "13:48", "13:51", "Routine Patrol", False),
-                   (SEARCH, "13:48", "13:51", ms.format("C2"), False),
+                   (CHECK, "13:48", "13:51", ms.format("C2"), False),
                    (PATROL, "13:51", "13:54", "Routine Patrol", True),
-                   (SEARCH, "13:51", "13:54", ms.format("C1"), True),
+                   (CHECK, "13:51", "13:54", ms.format("C1"), True),
                    (PATROL, "15:18", "15:21", "Routine Patrol", False),
-                   (SEARCH, "15:18", "15:21", ms.format("C1"), False),
+                   (CHECK, "15:18", "15:21", ms.format("C1"), False),
                    (PATROL, "15:21", "15:24", "Routine Patrol", True),
-                   (SEARCH, "15:21", "15:24", ms.format("C2"), True)]
+                   (CHECK, "15:21", "15:24", ms.format("C2"), True)]
     assert not any(r.fix or r.flags for r in res.rows if r.inferred)       # added without a mark
 
 
@@ -193,7 +195,7 @@ def test_other_zone_scanned_by_someone_else_is_not_added(ref, settings):
 def test_one_zone_is_marked_when_inference_is_off(ref, settings):
     res = build(ref, settings, [msg("13:51", NOA, "48-51 אבי סרק נועה בדקה c2")],
                 {"rules": {"infer_missing_zone": False}})
-    assert all(any("C1" in f for f in r.fix) for r in rows_of(res, PATROL) + rows_of(res, SEARCH))
+    assert all(any("C1" in f for f in r.fix) for r in rows_of(res, PATROL) + rows_of(res, CHECK))
 
 
 def test_cleaner_escort_without_exit_ends_after_her_usual_visit(ref, settings):
@@ -214,7 +216,7 @@ def test_several_people_in_one_check_get_consecutive_minutes(ref, settings):
     res = build(ref, settings, [msg("10:47", AVI, "45 בדיקה לרון, טל c2"),
                                 msg("15:20", AVI, "18-20 בדיקה לרון וטל c1")])
     got = [(hm(r.start), hm(r.end), r.comment.split(":")[1].split("-")[0].strip())
-           for r in rows_of(res, SEARCH)]
+           for r in rows_of(res, CHECK)]
     assert got == [("10:44", "10:45", "Ron Shani"), ("10:45", "10:46", "Tal Peretz"),
                    ("15:18", "15:19", "Ron Shani"), ("15:19", "15:20", "Tal Peretz")]
 
@@ -262,7 +264,7 @@ def test_check_on_the_way_does_not_end_the_storage_escort(ref, settings):
                                 msg("13:05", AVI, "05 סיום ליווי רון במחסן")])
     esc = [(r.comment, hm(r.start), hm(r.end)) for r in rows_of(res, ESCORT)]
     assert esc == [("Escort C2 : Ron Shani", "12:38", "12:41"), ("Escort Storage : Ron Shani", "12:41", "13:05")]
-    (chk,) = rows_of(res, SEARCH)
+    (chk,) = rows_of(res, CHECK)
     assert chk.comment == "Metal screening C2 : Ron Shani - Declined to sit"
 
 
@@ -278,5 +280,14 @@ def test_logistics_team_is_escorted_only_in_c1_c2(ref, settings):
 def test_check_with_no_name_after_a_solo_scan(ref, settings):
     res = build(ref, settings, [msg("09:33", NOA, "28-31 נועה סרקה c2"),
                                 msg("09:33", AVI, "33 אבי בדק c2")])
-    (ms,) = rows_of(res, SEARCH)
+    (ms,) = rows_of(res, CHECK)
     assert ms.comment == "Metal screening C2 : Noa Bar - Declined to sit" and not ms.fix
+
+
+def test_parts_taken_out_are_a_material_search(ref, settings):
+    res = build(ref, settings, [msg("10:49", NOA, "48-49 בדיקה לרון הוא הוציא חלקים מהחווה c1"),
+                                msg("10:55", NOA, "54-55 בדיקה לטל c2")])
+    (ms,) = rows_of(res, SEARCH)
+    assert (ms.comment, hm(ms.start), hm(ms.end)) == ("Material search C1 : Ron Shani - parts", "10:48", "10:49")
+    (person,) = rows_of(res, CHECK)
+    assert person.comment == "Metal screening C2 : Tal Peretz - Declined to sit"

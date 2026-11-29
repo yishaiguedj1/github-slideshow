@@ -8,7 +8,9 @@ from pathlib import Path
 
 import openpyxl
 
-from .models import OUR_ACTIONS, Row, fmt_seconds
+from .models import NIGHT_OWL, OUR_ACTIONS, Row, fmt_seconds
+
+EVAL_ACTIONS = tuple(a for a in OUR_ACTIONS if a != NIGHT_OWL)   # Night Owl was the camera company's
 
 FIELDS = ("shift", "officer", "action", "D", "E", "F", "G", "comment")
 # wrong dropdown choices seen in the manual DARs (two January days used "Patrol: Virtual"
@@ -140,7 +142,7 @@ def load_actual(path: str | Path, days: list[date] | None = None,
                 continue
             action = r[2].strip() if isinstance(r[2], str) else r[2]
             action = ACTION_ALIASES.get(action, action)
-            if action not in OUR_ACTIONS:
+            if action not in EVAL_ACTIONS:
                 oos += 1
                 continue
             times = _row_times(dict(zip("ABCDEFGHIJKL", r)))
@@ -218,7 +220,8 @@ def _field(x, f: str):
     d, e, fs, g = x.times_seconds()
     if f in "DEFG":
         return {"D": d, "E": e, "F": fs, "G": g}[f]
-    return {"shift": x.shift, "officer": norm_name(x.officer), "action": x.action,
+    action = "Material Search" if x.action == NIGHT_OWL else x.action     # old DARs
+    return {"shift": x.shift, "officer": norm_name(x.officer), "action": action,
             "comment": norm_comment(x.comment)}[f]
 
 
@@ -228,7 +231,7 @@ def _near(diff: tuple) -> bool:
 
 
 def _cost(p: Row, a: ActualRow) -> float | None:
-    if p.action != a.action:
+    if _field(p, "action") != a.action:
         return None
     pf, pg = _field(p, "F"), _field(p, "G")
     af, ag = a.times[2], a.times[3]

@@ -7,10 +7,11 @@ from datetime import date, datetime
 # Actions that come from the WhatsApp group. Alarms / admin notes / night-owl rows
 # are entered by the camera company (SOC) and are out of scope.
 PATROL = "Patrol: Interior"
-SEARCH = "Material Search"
+SEARCH = "Material Search"         # since Nov 2026: parts the logistics team takes out
+NIGHT_OWL = "Metal Detector: Night Owl Activity"   # since Nov 2026: metal screening of a person
 ESCORT = "Escort: Foot"
 ASSUMED_POST = "Assumed Post"
-OUR_ACTIONS = (PATROL, SEARCH, ESCORT, ASSUMED_POST)
+OUR_ACTIONS = (PATROL, SEARCH, ESCORT, ASSUMED_POST, NIGHT_OWL)
 
 HIGH = 1.0     # read directly from the message
 MEDIUM = 0.8   # filled by a documented rule (e.g. zone taken from the closing check)
@@ -59,6 +60,7 @@ class Event:
     extra_sources: list[Message] = field(default_factory=list)
     info: list[str] = field(default_factory=list)   # documented rule applied (not a warning)
     single_time: bool = False         # the line gave one time, not a range
+    parts: bool = False               # a check of parts taken out of the hall (not of a person)
 
     def note(self, text: str, confidence: float | None = None) -> None:
         self.notes.append(text)
@@ -82,6 +84,7 @@ class Row:
     sources: list[Message] = field(default_factory=list)
     seq: int = 0                      # creation order, used as sort tie-breaker
     inferred: bool = False            # row that is not reported in the chat at all
+    parts: bool = False               # Material Search of parts taken out (not a person check)
     info: list[str] = field(default_factory=list)   # documented rules applied to this row
     fix: list[str] = field(default_factory=list)    # needs a human fix - shown prominently
 

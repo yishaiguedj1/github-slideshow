@@ -256,3 +256,8 @@ def test_new_october_forms(extractor):
     assert c.zone == "C1"
     e = one(extractor, msg("12:43", AVI, "C1 אבי מלווה רון 43"))
     assert (e.kind, e.subjects, e.zone) == ("escort_start", ["Ron Shani"], "C1")
+
+
+def test_location_with_a_glued_hebrew_prefix(extractor):
+    e = one(extractor, msg("14:22", AVI, "20-יצאנו מbldg7"))
+    assert (e.kind, e.zone, hm(e.start)) == ("escort_end", "BLDG7", "14:20")

@@ -14,7 +14,7 @@ import re
 from datetime import date
 
 from .build import DayResult
-from .models import ASSUMED_POST, OUR_ACTIONS, Row
+from .models import ASSUMED_POST, NIGHT_OWL, OUR_ACTIONS, Row
 from .settings import Settings
 
 FIRST_ROW = 10
@@ -53,7 +53,7 @@ def merge_day(existing: list[list], ours: list[Row]) -> list[dict]:
         vals = [("" if v is None else str(v)) for v in (list(vals) + [""] * 12)[:12]]
         if not any(v.strip() for v in vals[:7]):
             continue
-        if vals[2].strip() in OUR_ACTIONS:
+        if vals[2].strip() in OUR_ACTIONS and vals[2].strip() != NIGHT_OWL:
             continue                                  # replaced by the converter's rows
         items.append({"ag": vals[:7], "kl": vals[10:12], "row": None,
                       "key": (parse_hms(vals[3]) if parse_hms(vals[3]) is not None else 10 ** 6, 1, i)})

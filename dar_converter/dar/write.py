@@ -86,7 +86,8 @@ def retarget_month(wb, year: int, month: int) -> None:
                     ws.cell(d + 1, col).value = None
 
 
-OUR_ACTION_LIST = '"Assumed Post,Patrol: Interior,Material Search,Escort: Foot"'
+OUR_ACTION_LIST = ('"Assumed Post,Patrol: Interior,Material Search,Escort: Foot,'
+                   'Metal Detector: Night Owl Activity"')
 
 
 def copy_friendly(wb) -> None:

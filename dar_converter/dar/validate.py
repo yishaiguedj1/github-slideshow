@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from .build import DayResult
-from .models import (ASSUMED_POST, ESCORT, LOW, MEDIUM, OUR_ACTIONS, PATROL, SEARCH, Issue,
+from .models import (ASSUMED_POST, ESCORT, LOW, MEDIUM, NIGHT_OWL, OUR_ACTIONS, PATROL, SEARCH, Issue,
                      fmt_minutes)
 from .normalize import Reference
 from .settings import Settings
@@ -16,6 +16,7 @@ def validate_day(res: DayResult, s: Settings, ref: Reference) -> None:
     day_start, day_end = s.day_bounds(res.day)
     limits = {PATROL: s.get("validation.max_patrol_minutes", 15),
               SEARCH: s.get("validation.max_check_minutes", 10),
+              NIGHT_OWL: s.get("validation.max_check_minutes", 10),
               ESCORT: s.get("validation.max_escort_minutes", 360)}
     rows = [r for r in res.rows]
 

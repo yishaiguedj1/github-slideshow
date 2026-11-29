@@ -91,6 +91,12 @@ class Builder:
             if r.confidence < fix_below:
                 for f in r.flags:
                     r.need_fix(f)
+        # a metal screening of a person is written as Night Owl Activity; Material Search is
+        # kept for parts the logistics team takes out (the user's rule from Nov 2026)
+        person_check = str(self.s.get("actions.person_check", SEARCH))
+        for r in rows:
+            if r.action == SEARCH and not r.parts:
+                r.action = person_check
         rows.sort(key=lambda r: (0 if r.action == ASSUMED_POST else 1,
                                  r.d_e_f[0] if r.d_e_f and r.d_e_f[0] is not None else 10 ** 9,
                                  r.seq))
@@ -401,8 +407,11 @@ class Builder:
                     end = end if (i == len(subjects) - 1 and span >= len(subjects)) else start + step
                 elif c.single_time and end is not None and self.ref.needs_escort(name):
                     start = end - int(self.s.get("times.check_minutes_contractor", 1))
-                r = self._row(c.day, SEARCH, c.actor, start, end, self._ms_comment(zone, name),
-                              [c.msg])
+                comment = self._ms_comment(zone, name)
+                if c.parts and zone in ZONES and name:
+                    comment = f"Material search {zone} : {name} - parts"
+                r = self._row(c.day, SEARCH, c.actor, start, end, comment, [c.msg])
+                r.parts = c.parts
                 self._carry(r, c)
                 for n in row_notes:
                     if n.startswith("!"):
