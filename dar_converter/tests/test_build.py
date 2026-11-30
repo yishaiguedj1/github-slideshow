@@ -291,3 +291,11 @@ def test_parts_taken_out_are_a_material_search(ref, settings):
     assert (ms.comment, hm(ms.start), hm(ms.end)) == ("Material search C1 : Ron Shani - parts", "10:48", "10:49")
     (person,) = rows_of(res, CHECK)
     assert person.comment == "Metal screening C2 : Tal Peretz - Declined to sit"
+
+
+def test_things_taken_out_of_the_farm_are_a_material_search(ref, settings):
+    res = build(ref, settings, [msg("10:22", NOA, "21-22 בדיקה לרון הוציא דברים מהחווה c2"),
+                                msg("10:32", NOA, "31-32 בדיקה לרון c1  הוציא דברים מהחווה")])
+    assert [r.comment for r in rows_of(res, SEARCH)] == [
+        "Material search C2 : Ron Shani - parts", "Material search C1 : Ron Shani - parts"]
+    assert not rows_of(res, CHECK) and not [r for r in res.rows if r.fix]
