@@ -8,10 +8,10 @@ from datetime import date, datetime
 # are entered by the camera company (SOC) and are out of scope.
 PATROL = "Patrol: Interior"
 SEARCH = "Material Search"         # since Nov 2026: parts the logistics team takes out
-NIGHT_OWL = "Metal Detector: Night Owl Activity"   # since Nov 2026: metal screening of a person
+MD_CHECK = "Metal Detector: MD Activity"   # since Nov 2026: metal screening of a person
 ESCORT = "Escort: Foot"
 ASSUMED_POST = "Assumed Post"
-OUR_ACTIONS = (PATROL, SEARCH, ESCORT, ASSUMED_POST, NIGHT_OWL)
+OUR_ACTIONS = (PATROL, SEARCH, ESCORT, ASSUMED_POST, MD_CHECK)
 
 HIGH = 1.0     # read directly from the message
 MEDIUM = 0.8   # filled by a documented rule (e.g. zone taken from the closing check)

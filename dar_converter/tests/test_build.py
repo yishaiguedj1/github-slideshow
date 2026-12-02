@@ -1,8 +1,8 @@
 from dar.build import Builder
 from dar.extract import extract_all
-from dar.models import ASSUMED_POST, ESCORT, NIGHT_OWL, PATROL, SEARCH
+from dar.models import ASSUMED_POST, ESCORT, MD_CHECK, PATROL, SEARCH
 
-CHECK = NIGHT_OWL          # a metal screening of a person (since Nov 2026)
+CHECK = MD_CHECK          # a metal screening of a person (since Nov 2026)
 from tests.conftest import AVI, DANA, DAY, GIL, NOA, hm, msg
 
 
@@ -299,3 +299,18 @@ def test_things_taken_out_of_the_farm_are_a_material_search(ref, settings):
     assert [r.comment for r in rows_of(res, SEARCH)] == [
         "Material search C2 : Ron Shani - parts", "Material search C1 : Ron Shani - parts"]
     assert not rows_of(res, CHECK) and not [r for r in res.rows if r.fix]
+
+
+def test_equipment_named_after_the_takeout_verb_is_not_a_name(ref, settings):
+    res = build(ref, settings, [msg("13:41", NOA, "40 בדיקה לרון c1 הוציא מדיה גרוסה ולוחות אם ריקים")])
+    (ms,) = rows_of(res, SEARCH)
+    assert (ms.comment, hm(ms.start), hm(ms.end)) == ("Material search C1 : Ron Shani - parts", "13:38", "13:40")
+    assert not rows_of(res, CHECK) and not [r for r in res.rows if r.fix]
+
+
+def test_they_left_and_will_be_back_soon_ends_the_escort(ref, settings):
+    res = build(ref, settings, [msg("09:35", NOA, "15 תחילת ליווי רון - במשרד"),
+                                msg("09:35", NOA, "30 יצאו ועוד מעט יחזרו"),
+                                msg("09:42", NOA, "39 רון חזר לליווי - משרד"),
+                                msg("10:40", NOA, "40 סיום ליווי רון במשרד")])
+    assert [(hm(r.start), hm(r.end)) for r in rows_of(res, ESCORT)] == [("09:15", "09:30"), ("09:39", "10:40")]

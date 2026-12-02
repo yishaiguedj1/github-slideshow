@@ -46,7 +46,7 @@ python -m pytest -q
 ## כללים עיקריים (נלמדו מהימים שהוזנו ידנית, ינואר-אוגוסט 2026)
 
 - `39-42 X סרק Y בדק c2` -> Patrol של X + בדיקה של Y (`Metal screening C2 : X - Declined to sit`).
-  מנובמבר 2026 בדיקת אנשים היא `Metal Detector: Night Owl Activity` (`actions.person_check`
+  מנובמבר 2026 בדיקת אנשים היא `Metal Detector: MD Activity` (`actions.person_check`
   ב-settings). `Material Search` רק כשמוציאים חלקים/ציוד מהחווה ("בדקה חלקים שיאיר הוציא"):
   `Material search C1 : X - parts`. ההשוואה (`evaluate`) מתייחסת לשתיהן כבדיקה.
 - F = התחלה, G = סיום, D = F פחות דקה, E = F פחות 30 שניות. דקה בודדת ("44 בדיקה") -> 43-44;

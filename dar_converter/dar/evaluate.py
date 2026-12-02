@@ -8,9 +8,9 @@ from pathlib import Path
 
 import openpyxl
 
-from .models import NIGHT_OWL, OUR_ACTIONS, Row, fmt_seconds
+from .models import MD_CHECK, OUR_ACTIONS, Row, fmt_seconds
 
-EVAL_ACTIONS = tuple(a for a in OUR_ACTIONS if a != NIGHT_OWL)   # Night Owl was the camera company's
+EVAL_ACTIONS = tuple(a for a in OUR_ACTIONS if a != MD_CHECK)   # old DARs: Material Search
 
 FIELDS = ("shift", "officer", "action", "D", "E", "F", "G", "comment")
 # wrong dropdown choices seen in the manual DARs (two January days used "Patrol: Virtual"
@@ -220,7 +220,7 @@ def _field(x, f: str):
     d, e, fs, g = x.times_seconds()
     if f in "DEFG":
         return {"D": d, "E": e, "F": fs, "G": g}[f]
-    action = "Material Search" if x.action == NIGHT_OWL else x.action     # old DARs
+    action = "Material Search" if x.action == MD_CHECK else x.action     # old DARs
     return {"shift": x.shift, "officer": norm_name(x.officer), "action": action,
             "comment": norm_comment(x.comment)}[f]
 

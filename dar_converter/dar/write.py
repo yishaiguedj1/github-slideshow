@@ -87,7 +87,7 @@ def retarget_month(wb, year: int, month: int) -> None:
 
 
 OUR_ACTION_LIST = ('"Assumed Post,Patrol: Interior,Material Search,Escort: Foot,'
-                   'Metal Detector: Night Owl Activity"')
+                   'Metal Detector: MD Activity"')
 
 
 def copy_friendly(wb) -> None:

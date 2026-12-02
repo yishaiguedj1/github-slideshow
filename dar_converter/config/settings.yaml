@@ -69,5 +69,5 @@ locale:
   date_order: DMY              # WhatsApp export date order
 
 actions:
-  person_check: "Metal Detector: Night Owl Activity"   # metal screening of a person (since Nov 2026);
+  person_check: "Metal Detector: MD Activity"          # metal screening of a person (since Nov 2026);
                                                        # Material Search = parts taken out of the hall

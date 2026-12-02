@@ -91,7 +91,7 @@ class Builder:
             if r.confidence < fix_below:
                 for f in r.flags:
                     r.need_fix(f)
-        # a metal screening of a person is written as Night Owl Activity; Material Search is
+        # a metal screening of a person is written as MD Activity; Material Search is
         # kept for parts the logistics team takes out (the user's rule from Nov 2026)
         person_check = str(self.s.get("actions.person_check", SEARCH))
         for r in rows:

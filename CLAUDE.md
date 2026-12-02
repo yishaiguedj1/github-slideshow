@@ -79,7 +79,7 @@ H–J ריקות (הגיליון הרשמי מחשב אותן בעצמו, וער
 ## כללים שנקבעו עם המשתמש (לא לשנות בלי לשאול)
 
 - רק סריקות, בדיקות, ליווים ו-Assumed Post. אזעקות והערות מנהלה שייכים לחברת המצלמות.
-- נוהל חדש (נובמבר 2026): בדיקת אנשים נרשמת כ-"Metal Detector: Night Owl Activity" (ההערה
+- נוהל חדש (נובמבר 2026): בדיקת אנשים נרשמת כ-"Metal Detector: MD Activity" (ההערה
   נשארת "Metal screening C1 : X - Declined to sit"). "Material Search" רק כשהלוגיסטיקה
   מוציאה חלקים/ציוד מהחווה: "Material search C1 : X - parts" (`actions.person_check`). סריקות מחסן לא נכתבות; ליווים במשרד ובמחסן נכתבים כמו C1/C2
   ("Escort Office : ...", "Escort Storage : ...").

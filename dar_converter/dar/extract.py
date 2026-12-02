@@ -55,7 +55,8 @@ STOP_WORDS = {"את", "של", "עם", "נוסף", "נוספת", "גם", "ל", "�
               "מביא", "להביא", "הביא", "משהו", "אוטו", "האוטו", "רכב", "הרכב",
               "הולך", "הולכת", "שירותים", "לשירותים", "היא", "הוא", "הם", "מחוץ", "בחוץ",
               "זמני", "זמנית", "בינתיים", "בנתיים", "הכנסת", "ארונות", "אזעקה", "אחרי", "לפני",
-              "שכיבה", "מתי", "כולל", "דק", "דקות", "כמה", "עכשיו", "שוב", "בהמשך"}
+              "שכיבה", "מתי", "כולל", "דק", "דקות", "כמה", "עכשיו", "שוב", "בהמשך",
+              "עוד", "ועוד", "מעט", "יחזרו", "יחזור", "תחזור"}
 # "בדיקה לרון הוא הוציא חלקים מהחווה c1" / "בדיקה לרון הוציא דברים מהחווה c2"
 PARTS_WORDS = {"חלקים", "חלק", "ציוד", "דברים", "הדברים", "מהחווה"}
 TAKEOUT_WORDS = {"הוציא", "הוציאה", "הוציאו", "מוציא", "מוציאה", "מוציאים", "החווה"}
@@ -324,6 +325,12 @@ class Extractor:
         if len(exprs) > 1 and len(exprs[-1].text.strip()) == 1 and clean.endswith(exprs[-1].text.strip()):
             exprs = exprs[:-1]                     # "... גיל בדק  1": a stray digit at the end
         toks = self._classify_words(words)
+        took = next((i for i, t in enumerate(toks) if norm_token(t[0]) in TAKEOUT_WORDS), None)
+        if took is not None and {t[1] for t in toks[:took]} & {"check_noun", "check_verb"}:
+            # "40 בדיקה לרון c1 הוציא מדיה גרוסה ולוחות": what follows the verb is the
+            # equipment taken out of the farm, not names - a Material Search of parts
+            toks = toks[:took] + [(toks[took][0], "parts", None)] + [
+                t for t in toks[took + 1:] if t[1] not in NAME_KINDS]
         sig = _SIGNATURE.search(clean)
         self._signature = norm_token(sig.group(1)) if sig else None   # "... C1 דנה"
         kinds = {t[1] for t in toks}
