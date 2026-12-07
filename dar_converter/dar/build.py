@@ -12,6 +12,8 @@ Rules (learned from the manual entries, see config/settings.yaml):
 """
 from __future__ import annotations
 
+import hashlib
+
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
@@ -552,6 +554,15 @@ class Builder:
                 missing = [p for p in ev.subjects if p not in open_
                            and (p, ev.msg.id) not in closed_by_msg]
                 for p in missing:
+                    end = ev.end if ev.end is not None else t
+                    begin = self._estimated_entry(p, ev.day, end)
+                    if begin is not None:
+                        # "36 המנקה יצאה מהמשרד" with no entry: her usual visit before the exit
+                        start(p, ev, begin, ev.zone)
+                        open_[p]["notes"].append(
+                            f"לא דווחה כניסה - ההתחלה משוערת ({end - begin} דק' לפני היציאה)")
+                        close(p, end)
+                        continue
                     res.issues.append(Issue(ev.day, "end_without_start",
                                             f"סיום ליווי בלי תחילה: {p}", sources=[ev.msg]))
                 if not targets and not missing and not ev.subjects:
@@ -617,12 +628,38 @@ class Builder:
                 r.flag("מיקום או שם המלווה לא ידועים - ההערה נשארה ריקה", LOW)
             usual = self.ref.default_minutes(name) if name else None
             if e is None and usual and s is not None:
-                r.end = s + usual                    # "המנקה נכנסה למשרד" with no exit message
-                r.flag(f"לא דווחה יציאה - הסיום משוער ({usual} דק' אחרי הכניסה)", MEDIUM)
+                mins = self._visit_minutes(name, seg["events"][0].day, usual)
+                window = self.ref.usual_exit(name)
+                if window:                           # she leaves towards the end of 12 o'clock
+                    mins = min(max(s + mins, hhmm(window[0])), hhmm(window[1])) - s
+                    mins = max(mins, usual[0] // 2)
+                r.end = s + mins                     # "המנקה נכנסה למשרד" with no exit message
+                r.flag(f"לא דווחה יציאה - הסיום משוער ({mins} דק' אחרי הכניסה)", MEDIUM)
             elif e is None:
                 r.flag("לא נמצא סיום ליווי - שעת הסיום נשארה ריקה", MEDIUM)
             rows.append(r)
         return rows
+
+    @staticmethod
+    def _visit_minutes(person: str, day, usual: tuple[int, int]) -> int:
+        """A visit length within the usual range that changes from day to day (the user does
+        not want the same estimated range every time), but is the same on every run."""
+        lo, hi = usual
+        h = int(hashlib.sha1(f"{person}|{day}".encode("utf-8")).hexdigest()[:8], 16)
+        return lo + h % (hi - lo + 1)
+
+    def _estimated_entry(self, person: str, day, end: int | None) -> int | None:
+        """Entry time for an exit with no reported entry, or None if the person has no usual
+        visit length."""
+        usual = self.ref.default_minutes(person)
+        if end is None or not usual:
+            return None
+        begin = end - self._visit_minutes(person, day, usual)
+        window = self.ref.usual_entry(person)
+        if window:
+            lo, hi = hhmm(window[0]), hhmm(window[1])
+            begin = min(max(begin, lo), hi)
+        return min(begin, end - usual[0] // 2)
 
     # ---------------------------------------------------------------- roster
     def _roster(self, day: date, evs: list[Event], res: DayResult,

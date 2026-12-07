@@ -252,6 +252,13 @@ class Extractor:
                     and events[-1].msg is msg:
                 evs = [self._check_of_escorted(msg, line, evs[0], events[-1])]
             if len(evs) == 1 and evs[0].kind in ("unknown", "chatter") and events:
+                checks = [e for e in events if e.kind == "check" and e.msg is msg]
+                words = {norm_token(w) for w in preclean(line).split()}
+                if checks and words & (TAKEOUT_WORDS | PARTS_WORDS):
+                    # "37-39 בדיקה לרון וסיום ליווי c1" + "הוא הוציא גם חלקים מהחווה":
+                    # the check above is of the parts taken out - a Material Search
+                    checks[-1].parts = True
+                    continue
                 if self._continue_list(msg, line, events, line_hour):
                     continue
             events.extend(evs)

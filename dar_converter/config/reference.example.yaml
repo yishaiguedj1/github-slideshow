@@ -50,7 +50,9 @@ people:
   - name: Mira Katz
     aliases: [מירה, המנקה]
     default_location: Office
-    default_minutes: 60           # usual visit: with no exit report, the escort ends an hour later
+    default_minutes: [60, 90]     # usual visit: an exit or entry that is not reported is estimated
+    usual_entry: ["11:30", "11:55"]   # with a length in this range that changes from day to day
+    usual_exit: ["12:35", "12:58"]
   - name: Omer Gold               # escorted visitor; in escort lines "עומר" is him
     aliases: [עומר]
 

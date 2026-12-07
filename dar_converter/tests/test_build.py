@@ -201,7 +201,8 @@ def test_one_zone_is_marked_when_inference_is_off(ref, settings):
 def test_cleaner_escort_without_exit_ends_after_her_usual_visit(ref, settings):
     res = build(ref, settings, [msg("11:55", DANA, "54 המנקה נכנסה למשרד")])
     (r,) = rows_of(res, ESCORT)
-    assert (r.comment, hm(r.start), hm(r.end)) == ("Escort Office : Mira Katz", "11:54", "12:54")
+    assert (r.comment, hm(r.start)) == ("Escort Office : Mira Katz", "11:54")
+    assert 60 <= r.end - r.start <= 90
     assert r.flags and not r.fix
 
 
@@ -314,3 +315,31 @@ def test_they_left_and_will_be_back_soon_ends_the_escort(ref, settings):
                                 msg("09:42", NOA, "39 רון חזר לליווי - משרד"),
                                 msg("10:40", NOA, "40 סיום ליווי רון במשרד")])
     assert [(hm(r.start), hm(r.end)) for r in rows_of(res, ESCORT)] == [("09:15", "09:30"), ("09:39", "10:40")]
+
+
+def test_parts_mentioned_on_the_next_line_make_the_check_a_material_search(ref, settings):
+    res = build(ref, settings, [msg("14:28", NOA, "28 תחילת ליווי רון c1"),
+                                msg("14:39", NOA, "37-39 בדיקה לרון וסיום ליווי c1\nהוא הוציא גם חלקים מהחווה")])
+    (ms,) = rows_of(res, SEARCH)
+    assert (ms.comment, hm(ms.start), hm(ms.end)) == ("Material search C1 : Ron Shani - parts", "14:37", "14:39")
+    assert not rows_of(res, CHECK)
+
+
+def test_cleaner_exit_with_no_entry_gets_an_estimated_entry(ref, settings):
+    res = build(ref, settings, [msg("12:38", DANA, "36 המנקה יצאה מהמשרד")])
+    (r,) = rows_of(res, ESCORT)
+    assert (r.comment, hm(r.end)) == ("Escort Office : Mira Katz", "12:36")
+    assert "11:30" <= hm(r.start) <= "11:55" and r.end - r.start >= 30
+    assert any("לא דווחה כניסה" in f for f in r.flags)
+
+
+def test_estimated_cleaner_visits_differ_from_day_to_day(ref, settings):
+    from datetime import date
+    lengths = set()
+    for d in range(1, 8):
+        day = date(2026, 3, d)
+        res = Builder(ref, settings).build_day(
+            day, extract_all([msg("11:45", DANA, "45 המנקה נכנסה למשרד", day=day)], ref))
+        (r,) = rows_of(res, ESCORT)
+        lengths.add(r.end - r.start)
+    assert len(lengths) > 1 and all(60 <= x <= 90 for x in lengths)

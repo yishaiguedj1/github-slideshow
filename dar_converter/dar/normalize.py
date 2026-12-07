@@ -55,7 +55,7 @@ class Reference:
         for p in data.get("people", []) or []:
             ref.people[p["name"]] = {"aliases": [str(a) for a in p.get("aliases", [])],
                                      "escort": bool(p.get("escort", True))}
-            for key in ("default_location", "default_minutes", "escort_zones"):
+            for key in ("default_location", "default_minutes", "escort_zones", "usual_entry", "usual_exit"):
                 if p.get(key):
                     ref.people[p["name"]][key] = p[key]
         ref.senders = {str(k): v for k, v in (data.get("senders") or {}).items()}
@@ -79,7 +79,7 @@ class Reference:
             "senders": dict(self.senders),
             "people": [{"name": n, "aliases": v["aliases"],
                         **({"escort": False} if v.get("escort") is False else {}),
-                        **({k: v[k] for k in ("default_location", "default_minutes", "escort_zones")
+                        **({k: v[k] for k in ("default_location", "default_minutes", "escort_zones", "usual_entry", "usual_exit")
                             if v.get(k)})}
                        for n, v in self.people.items()],
             "locations": self.locations,
@@ -151,11 +151,25 @@ class Reference:
         z = self.people.get(person, {}).get("escort_zones")
         return [str(x) for x in z] if z else None
 
-    def default_minutes(self, person: str) -> int | None:
-        """Usual length of the person's visit (the cleaner: about an hour), used when no exit
-        is reported."""
+    def default_minutes(self, person: str) -> tuple[int, int] | None:
+        """Usual length of the person's visit as (shortest, longest) minutes - the cleaner:
+        an hour to an hour and a half - used when the entry or the exit is not reported."""
         v = self.people.get(person, {}).get("default_minutes")
-        return int(v) if v else None
+        if not v:
+            return None
+        if isinstance(v, (list, tuple)):
+            return int(v[0]), int(v[-1])
+        return int(v), int(v)
+
+    def usual_entry(self, person: str) -> tuple[str, str] | None:
+        """When the person usually arrives ("11:30"-"11:55"), for an exit with no entry."""
+        v = self.people.get(person, {}).get("usual_entry")
+        return (str(v[0]), str(v[-1])) if v else None
+
+    def usual_exit(self, person: str) -> tuple[str, str] | None:
+        """When the person usually leaves ("12:35"-"12:58"), for an entry with no exit."""
+        v = self.people.get(person, {}).get("usual_exit")
+        return (str(v[0]), str(v[-1])) if v else None
 
     def active(self, cand: tuple[str, str], on: date | None) -> bool:
         """False for an officer who had left the team by `on`."""
