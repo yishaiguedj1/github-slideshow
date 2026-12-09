@@ -146,6 +146,7 @@ def preclean(line: str) -> str:
     if re.match(r"\s*\d", s):                                            # "סרקה דנה בדק0"
         s = re.sub(r"(?<=[\u0590-\u05FF])\d[\u0590-\u05FF]?\s*$", "", s)
     s = re.sub(r"(\d{1,2}):\s+(\d{2})(?!\d)", r"\1:\2", s)              # "13: 28"
+    s = re.sub(r"(?<![\d:])(\d{1,2}:\d{2})\s*(?:עד|ועד)\s*(\d{1,2}:\d{2})(?![\d:])", r"\1-\2", s)  # "12:00 עד 13:05"
     s = re.sub(r"(?<![\d:])(\d{1,2}):(\d{2})-(\d{1,2})-(\d{2})(?![\d:])", r"\1:\2-\3:\4", s)
     s = re.sub(r"(?<![\d:])([01]\d|2[0-3])([0-5]\d)(?![\d:])", r"\1:\2", s)  # "1151" -> 11:51
     s = re.sub(r"^\s*([1-9])([0-5]\d)(?=\s)", r"\1:\2", s)            # "850 C2 ..." -> 8:50
@@ -626,6 +627,13 @@ class Extractor:
         if e.kind in ("escort_start", "escort_join") and not e.subjects:
             e.note("לא צוין מי מלווה", LOW)
         out.append(e)
+        if e.kind == "escort_start" and exprs and exprs[0].is_range \
+                and not set(kinds) & {"start", "enter", "return"} \
+                and e.start is not None and e.end is not None and e.end > e.start:
+            # "ליווי רון 12:00 עד 13:05 - במשרד": the whole escort in one line
+            out.append(ev("escort_end", zone=where, actor=sender_officer, subjects=list(people),
+                          start=e.end, end=e.end, day=e.day))
+            e.end = e.start
         return out
 
     # ------------------------------------------------------------ helpers

@@ -343,3 +343,9 @@ def test_estimated_cleaner_visits_differ_from_day_to_day(ref, settings):
         (r,) = rows_of(res, ESCORT)
         lengths.add(r.end - r.start)
     assert len(lengths) > 1 and all(60 <= x <= 90 for x in lengths)
+
+
+def test_escort_given_as_from_until(ref, settings):
+    res = build(ref, settings, [msg("13:18", NOA, "ליווי המנקה 12:00 עד 13:05 - במשרד")])
+    (r,) = rows_of(res, ESCORT)
+    assert (r.comment, hm(r.start), hm(r.end)) == ("Escort Office : Mira Katz", "12:00", "13:05")
