@@ -349,3 +349,11 @@ def test_escort_given_as_from_until(ref, settings):
     res = build(ref, settings, [msg("13:18", NOA, "ליווי המנקה 12:00 עד 13:05 - במשרד")])
     (r,) = rows_of(res, ESCORT)
     assert (r.comment, hm(r.start), hm(r.end)) == ("Escort Office : Mira Katz", "12:00", "13:05")
+
+
+def test_from_the_before_a_place_is_not_a_name(ref, settings):
+    res = build(ref, settings, [msg("14:15", NOA, "12 תחילת ליווי רון מה colo משרד"),
+                                msg("14:25", NOA, "24 סיום ליווי רון - משרד")])
+    (r,) = rows_of(res, ESCORT)
+    assert (r.comment, hm(r.start), hm(r.end)) == ("Escort Office : Ron Shani", "14:12", "14:24")
+    assert not r.fix
