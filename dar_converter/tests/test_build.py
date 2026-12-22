@@ -357,3 +357,15 @@ def test_from_the_before_a_place_is_not_a_name(ref, settings):
     (r,) = rows_of(res, ESCORT)
     assert (r.comment, hm(r.start), hm(r.end)) == ("Escort Office : Ron Shani", "14:12", "14:24")
     assert not r.fix
+
+
+def test_officer_name_at_end_of_escort_line_is_the_escort(ref, settings):
+    # "- נועה" / "(עומר)" at the end names the officer who escorts, not an escorted person
+    res = build(ref, settings, [msg("12:45", AVI, "34 תחילת ליווי רון וטל c2 - נועה"),
+                                msg("12:41", NOA, "40 סיום ליווי רון וטל c2"),
+                                msg("13:00", AVI, "43 תחילת ליווי רון c1 (עומר)"),
+                                msg("13:10", AVI, "48 סיום ליווי רון c1")])
+    esc = [(r.officer, r.comment, hm(r.start), hm(r.end)) for r in rows_of(res, ESCORT)]
+    assert esc == [("Noa Bar", "Escort C2 : Ron Shani", "12:34", "12:40"),
+                   ("Noa Bar", "Escort C2 : Tal Peretz", "12:34", "12:40"),
+                   ("Omer Paz", "Escort C1 : Ron Shani", "12:43", "12:48")]

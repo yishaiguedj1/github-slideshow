@@ -88,7 +88,7 @@ IGNORE_PATTERNS = [re.compile(p) for p in (
     r"^הוצאתי מה(תוכנה|מערכת)", r"^יוצאים? ל(צהריים|הפסקה)", r"^נחזור", r"^עוברים ל",
     r"^This message was deleted$", r"^<Media omitted>$", r"null$",
 )]
-_SIGNATURE = re.compile(r"(?:(?<![A-Za-z])[cvс]\s?[12]|-)\s*-?\s*([\u0590-\u05FF§]+)"
+_SIGNATURE = re.compile(r"(?:(?<![A-Za-z])[cvс]\s?[12]|-)\s*-?\s*\(?\s*([\u0590-\u05FF§]+)\s*\)?"
                         r"\s*(?:-?\s*(?<![A-Za-z])[cvс]\s?[12])?\s*$", re.I)
 _INLINE_HOUR = re.compile(r"\s*\*?\s*של\s+שעה\s+(\d{1,2})(?::00)?\s*\*?\s*$")
 _MOVE_WORD = re.compile(r"(?<![\u0590-\u05FF])[לוהבמש]?(?:" +
@@ -508,8 +508,21 @@ class Extractor:
 
     def _escort(self, msg, line, toks, exprs, zone, location, hour_ctx, sender_officer,
                 has_check_noun, ev, dest=None) -> list[Event]:
+        # "34 תחילת ליווי רון וטל c2 - דנה", "43 תחילת ליווי רון c1 (דנה)": the officer's
+        # name at the end of the line is the one who escorts, not an escorted person
+        signer = None
+        names = [i for i, t in enumerate(toks) if t[1] in NAME_KINDS]
+        if self._signature and len(names) >= 2 and not has_check_noun \
+                and norm_token(toks[names[-1]][0]) == self._signature:
+            signer = self._officer_of((toks[names[-1]][0], "officer", None), bare=True)
+            if signer:
+                toks = toks[:names[-1]] + toks[names[-1] + 1:]
         out = self._escort_events(msg, line, toks, exprs, zone, location, hour_ctx,
-                                  sender_officer, has_check_noun, ev, dest)
+                                  signer or sender_officer, has_check_noun, ev, dest)
+        if signer and signer != sender_officer:
+            for e in out:
+                if e.kind.startswith("escort"):
+                    e.note(f"המלווה ({signer}) נלקח מהשם בסוף השורה", MEDIUM)
         # an employee may escort contractors himself ("37 תחילת ליווי תום c2",
         # "רון נכנס עם תום לc2"): only escorts done by the security team are written
         for i, e in enumerate(out):
