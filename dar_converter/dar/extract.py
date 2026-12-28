@@ -85,7 +85,8 @@ REPORT_KINDS = {"scan_verb", "scan_noun", "check_verb", "check_noun", "escort", 
                 "handover", "enter", "exit", "join", "entry_noun", "exit_noun"}
 NAME_KINDS = ("officer", "person", "unknown_name")
 IGNORE_PATTERNS = [re.compile(p) for p in (
-    r"^הוצאתי מה(תוכנה|מערכת)", r"^יוצאים? ל(צהריים|הפסקה)", r"^נחזור", r"^עוברים ל",
+    r"^הוצאתי מה(תוכנה|מערכת)", r"^שימו לב",                  # "שימו לב": a notice to the team
+    r"^יוצאים? ל(צהריים|הפסקה)", r"^נחזור", r"^עוברים ל",
     r"^This message was deleted$", r"^<Media omitted>$", r"null$",
 )]
 _SIGNATURE = re.compile(r"(?:(?<![A-Za-z])[cvс]\s?[12]|-)\s*-?\s*\(?\s*([\u0590-\u05FF§]+)\s*\)?"
@@ -333,10 +334,12 @@ class Extractor:
         if len(exprs) > 1 and len(exprs[-1].text.strip()) == 1 and clean.endswith(exprs[-1].text.strip()):
             exprs = exprs[:-1]                     # "... גיל בדק  1": a stray digit at the end
         toks = self._classify_words(words)
-        took = next((i for i, t in enumerate(toks) if norm_token(t[0]) in TAKEOUT_WORDS), None)
+        took = next((i for i, t in enumerate(toks)
+                     if norm_token(t[0]) in TAKEOUT_WORDS | PARTS_WORDS), None)
         if took is not None and {t[1] for t in toks[:took]} & {"check_noun", "check_verb"}:
-            # "40 בדיקה לרון c1 הוציא מדיה גרוסה ולוחות": what follows the verb is the
-            # equipment taken out of the farm, not names - a Material Search of parts
+            # "40 בדיקה לרון c1 הוציא מדיה גרוסה ולוחות", "בדיקה לרון - חלקים לוח אם":
+            # what follows the verb / "חלקים" is the equipment taken out of the farm, not
+            # names - a Material Search of parts
             toks = toks[:took] + [(toks[took][0], "parts", None)] + [
                 t for t in toks[took + 1:] if t[1] not in NAME_KINDS]
         sig = _SIGNATURE.search(clean)

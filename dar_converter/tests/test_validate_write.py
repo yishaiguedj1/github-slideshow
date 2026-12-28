@@ -30,7 +30,16 @@ def make_template(path):
     dv = DataValidation(type="list", formula1='"Shift 1,Shift 2,Shift 3"')
     dv.add("A10:A40")
     ws.add_data_validation(dv)
-    wb.create_sheet("Legend")["A2"] = "Administrative Note"
+    act = DataValidation(type="list", formula1="Legend!$A$2:$A$51")
+    act.add("C9:C40")
+    ws.add_data_validation(act)
+    cause = DataValidation(type="list", formula1="Legend!$A$55:$A$90")
+    cause.add("L9:L40")
+    ws.add_data_validation(cause)
+    lg = wb.create_sheet("Legend")
+    for r, v in enumerate(["Administrative Note", "Alarm: Rejected Access", "Assumed Post",
+                           "Escort: Foot", "Vehicle Search"], start=2):
+        lg.cell(r, 1).value = v
     wb.save(path)
 
 
@@ -66,8 +75,13 @@ def test_write_keeps_template_and_fills_rows(tmp_path, ref, settings):
     ws = openpyxl.load_workbook(out)["0805"]
     assert ws["H9"].value is None and ws["H10"].value is None   # copy-friendly: H:J left empty
     dvs = {str(dv.sqref): dv.formula1 for dv in ws.data_validations.dataValidation}
-    assert dvs["A10:A40"] == '"Shift 1,Shift 2,Shift 3"'          # self-contained dropdowns only
-    assert not any("!" in str(f) for f in dvs.values())
+    assert dvs["A10:A40"] == '"Shift 1,Shift 2,Shift 3"'
+    assert dvs["C9:C40"] == "Legend!$A$2:$A$51"                  # the official full Action list
+    assert "L9:L40" not in dvs                                    # alarm cause: camera company only
+    lg = openpyxl.load_workbook(out)["Legend"]
+    assert [lg.cell(r, 1).value for r in range(2, 8)] == [
+        "Assumed Post", "Administrative Note", "Alarm: Rejected Access", "Escort: Foot",
+        "Vehicle Search", None]                                    # Assumed Post first, as in the sheet
     rows = [[c.value for c in r] for r in ws.iter_rows(min_row=10, max_row=20, max_col=11)]
     rows = [r for r in rows if any(r)]
     actions = [r[2] for r in rows]

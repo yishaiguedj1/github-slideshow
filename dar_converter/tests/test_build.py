@@ -369,3 +369,16 @@ def test_officer_name_at_end_of_escort_line_is_the_escort(ref, settings):
     assert esc == [("Noa Bar", "Escort C2 : Ron Shani", "12:34", "12:40"),
                    ("Noa Bar", "Escort C2 : Tal Peretz", "12:34", "12:40"),
                    ("Omer Paz", "Escort C1 : Ron Shani", "12:43", "12:48")]
+
+
+def test_equipment_listed_after_parts_word_is_not_names(ref, settings):
+    res = build(ref, settings, [msg("10:35", NOA, "34-35-c2-בדיקה רון - חלקים לוח אם וקראש מדיה")])
+    rows = rows_of(res, SEARCH)
+    assert [(r.comment, hm(r.start), hm(r.end)) for r in rows] == [
+        ("Material search C2 : Ron Shani - parts", "10:34", "10:35")]
+    assert not [r for r in res.rows if r.fix]
+
+
+def test_notice_to_the_team_is_not_a_report(ref, settings):
+    res = build(ref, settings, [msg("12:21", NOA, "שימו לב שיש לפחות 20 דקות בין סריקה לסריקה")])
+    assert not rows_of(res, PATROL)

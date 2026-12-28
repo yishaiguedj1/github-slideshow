@@ -86,31 +86,39 @@ def retarget_month(wb, year: int, month: int) -> None:
                     ws.cell(d + 1, col).value = None
 
 
-OUR_ACTION_LIST = ('"Assumed Post,Patrol: Interior,Material Search,Escort: Foot,'
-                   'Metal Detector: MD Activity"')
+FIRST_ACTION = "Assumed Post"           # first in the official sheet's dropdown
+
+
+def action_list_first(wb) -> None:
+    """The Action dropdown is the official one: the full list in Legend!A2:A51, with
+    Assumed Post at the top as in the official monthly sheet."""
+    if "Legend" not in wb.sheetnames:
+        return
+    lg = wb["Legend"]
+    vals = [lg.cell(r, 1).value for r in range(2, 52)]
+    if FIRST_ACTION not in vals or vals[0] == FIRST_ACTION:
+        return
+    vals.remove(FIRST_ACTION)
+    for r, v in enumerate([FIRST_ACTION] + vals + [None], start=2):
+        lg.cell(r, 1).value = v
 
 
 def copy_friendly(wb) -> None:
-    """The rows are copied from this file into the official Google Sheet. Pasted cells take
-    their validation rules along, and a dropdown that points at a range of this file
-    (Legend!A2:A51) is invalid in the other file - every Action cell got a red triangle.
-    So the Action dropdown is a self-contained list, the alarm-cause dropdown (L) is dropped,
-    and H:J (durations) are left empty: pasted values there would block the official sheet's
-    own duration formula. The official sheet computes the durations itself."""
+    """The rows are copied from this file into the official Google Sheet. The Action dropdown
+    stays the official full list (Legend!A2:A51), so the rows are pasted as values only
+    (Ctrl+Shift+V): a normal paste takes the rule along, and a rule that points at this
+    file's Legend gives every Action cell a red triangle in the other file. The alarm-cause
+    dropdown (L) is dropped (camera company only), and H:J (durations) are left empty:
+    pasted values there would block the official sheet's own duration formula."""
+    action_list_first(wb)
     for ws in wb.worksheets:
         if not DAY_SHEET.match(ws.title):
             continue
         for coord in ("H9", "I9", "J9"):
             ws[coord].value = None
-        keep = []
-        for dv in ws.data_validations.dataValidation:
-            f = str(dv.formula1 or "")
-            if "Legend!$A$55" in f:
-                continue                                  # alarm root cause: camera company only
-            if "Legend!$A$2" in f:
-                dv.formula1 = OUR_ACTION_LIST
-            keep.append(dv)
-        ws.data_validations.dataValidation = keep
+        ws.data_validations.dataValidation = [
+            dv for dv in ws.data_validations.dataValidation
+            if "Legend!$A$55" not in str(dv.formula1 or "")]
 
 
 def load_template(path: str | Path, s: Settings, blank: bool = True):
