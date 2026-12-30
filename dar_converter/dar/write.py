@@ -1,8 +1,10 @@
 """Write rows into the exact DAR template (openpyxl keeps the formatting) + a separate review file."""
 from __future__ import annotations
 
+import copy
 import json
 import re
+from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -33,6 +35,47 @@ def template_month(wb) -> tuple[int, int]:
 
 def day_sheet_name(d: date) -> str:
     return f"{d.month:02d}{d.day:02d}"
+
+
+def _rules_signature(ws) -> tuple:
+    return (tuple(sorted(str(dv.sqref) for dv in ws.data_validations.dataValidation)),
+            tuple(sorted(str(k.sqref) for k in ws.conditional_formatting._cf_rules)))
+
+
+def repair_day_sheets(wb, first_row: int = 10, last_row: int = 2200, last_col: int = 12) -> list[str]:
+    """A day tab of the template may have been damaged by hand (e.g. rows 10-12 of one day
+    cleared of their format, and the dropdowns / colour rules starting only at row 13 - its
+    Assumed Post rows were not coloured). Such a tab gets the rules and the row format of
+    the tabs that share the common layout. Returns the repaired tab names."""
+    days = [ws for ws in wb.worksheets if DAY_SHEET.match(ws.title)]
+    if len(days) < 3:
+        return []
+    common = Counter(_rules_signature(ws) for ws in days).most_common(1)[0][0]
+    ref = next(ws for ws in days if _rules_signature(ws) == common)
+    fixed = []
+    for ws in days:
+        if ws is ref:
+            continue
+        # a cleared row: the time column lost its time format, the Action column its centring
+        bad_rows = [r for r in range(first_row, last_row + 1)
+                    if (ws.cell(r, 4).number_format == "General"
+                        and ref.cell(r, 4).number_format != "General")
+                    or (ws.cell(r, 3).alignment.horizontal is None
+                        and ref.cell(r, 3).alignment.horizontal is not None)]
+        # the tabs differ a little anyway (rules and format far down the sheet): only a tab
+        # whose first data rows were cleared, or whose Action dropdown misses row 10, is repaired
+        action = [dv for dv in ws.data_validations.dataValidation
+                  if "Legend!$A$2" in str(dv.formula1 or "")]
+        covered = any(f"C{first_row}" in dv.sqref for dv in action)
+        if covered and not any(r < first_row + 50 for r in bad_rows):
+            continue
+        ws.data_validations = copy.deepcopy(ref.data_validations)
+        ws.conditional_formatting = copy.deepcopy(ref.conditional_formatting)
+        for r in bad_rows:
+            for c in range(1, last_col + 1):
+                ws.cell(r, c)._style = copy.copy(ref.cell(r, c)._style)
+        fixed.append(ws.title)
+    return fixed
 
 
 def blank_template(wb, first_row: int = 10, last_row: int = 2200) -> None:
@@ -123,6 +166,8 @@ def copy_friendly(wb) -> None:
 
 def load_template(path: str | Path, s: Settings, blank: bool = True):
     wb = load_workbook(path)
+    repair_day_sheets(wb, int(s.get("template.first_data_row", 10)),
+                      int(s.get("template.last_data_row", 2200)))
     if blank:
         blank_template(wb, int(s.get("template.first_data_row", 10)),
                        int(s.get("template.last_data_row", 2200)))

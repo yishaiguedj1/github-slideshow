@@ -126,3 +126,22 @@ def test_template_kept_as_is_when_copy_friendly_is_off(tmp_path, ref, settings):
     s = settings.with_overrides({"template": {"last_data_row": 40, "copy_friendly": False}})
     ws = load_template(tpl, s)["0805"]
     assert isinstance(ws["H9"].value, ArrayFormula) and ws["H10"].value is None
+
+
+def test_damaged_day_tab_gets_the_common_format_and_rules():
+    from openpyxl.styles import Alignment
+    from dar.write import repair_day_sheets
+    wb = openpyxl.Workbook()
+    for name in ("0801", "0802", "0803"):
+        ws = wb.create_sheet(name)
+        first = 13 if name == "0803" else 10          # 0803: rows 10-12 cleared by hand
+        act = DataValidation(type="list", formula1="Legend!$A$2:$A$51")
+        act.add(f"C{first}:C40")
+        ws.add_data_validation(act)
+        for r in range(first, 41):
+            ws.cell(r, 3).alignment = Alignment(horizontal="center")
+            ws.cell(r, 4).number_format = "[h]:mm:ss"
+    assert repair_day_sheets(wb, 10, 40) == ["0803"]
+    ws = wb["0803"]
+    assert ws["D10"].number_format == "[h]:mm:ss" and ws["C11"].alignment.horizontal == "center"
+    assert [str(dv.sqref) for dv in ws.data_validations.dataValidation] == ["C10:C40"]
