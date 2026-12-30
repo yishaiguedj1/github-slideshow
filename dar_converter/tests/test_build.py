@@ -382,3 +382,10 @@ def test_equipment_listed_after_parts_word_is_not_names(ref, settings):
 def test_notice_to_the_team_is_not_a_report(ref, settings):
     res = build(ref, settings, [msg("12:21", NOA, "שימו לב שיש לפחות 20 דקות בין סריקה לסריקה")])
     assert not rows_of(res, PATROL)
+
+
+def test_part_taken_out_and_digits_glued_to_a_word(ref, settings):
+    res = build(ref, settings, [msg("12:06", NOA, "05 בדיקה לרון והוצאת חלק מהחווה c1"),
+                                msg("12:13", NOA, "09-13סריקה נועה")])
+    assert [r.comment for r in rows_of(res, SEARCH)] == ["Material search C1 : Ron Shani - parts"]
+    assert [(hm(r.start), hm(r.end)) for r in rows_of(res, PATROL)][:1] == [("12:09", "12:13")]
